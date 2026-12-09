@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 export const builtinPlugins = [
   "antigravity-provider",
+  "chat-visualizations",
   "claude-usage-source",
   "cloudflared-tunnel",
   "codex-usage-source",

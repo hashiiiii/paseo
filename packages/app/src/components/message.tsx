@@ -13,7 +13,7 @@ import {
   AttachmentLabel,
   AttachmentThumbnail,
 } from "@/components/attachment-pill";
-import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { AssistantMarkdown } from "@/components/markdown/visualization";
 import {
   isRewindableMessage,
   RewindMenu,
@@ -825,6 +825,7 @@ export const LiveElapsed = memo(function LiveElapsed({
 });
 
 interface AssistantMessageProps {
+  codexThreadId?: string;
   renderFullContent?: boolean;
   occurrenceKey: string;
   message: string;
@@ -1091,6 +1092,7 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
 }));
 
 export const AssistantMessage = memo(function AssistantMessage({
+  codexThreadId,
   renderFullContent = false,
   occurrenceKey,
   message,
@@ -1146,7 +1148,8 @@ export const AssistantMessage = memo(function AssistantMessage({
       style={assistantContainerStyle}
       onLayout={measureMessage}
     >
-      <MarkdownRenderer
+      <AssistantMarkdown
+        codexThreadId={codexThreadId}
         text={revealedMessage}
         agentCommands
         streaming={phase !== "complete" || revealedMessage.length < renderedMessage.text.length}

@@ -12,6 +12,25 @@ async function createTempDir(prefix: string): Promise<string> {
 }
 
 describe.skipIf(isPlatform("win32"))("service POSIX-only", () => {
+  it("reads an agent's absolute path when the workspace was opened through a symlink", async () => {
+    const root = await createTempDir("paseo-file-explorer-");
+    try {
+      const workspace = path.join(root, "workspace");
+      await mkdir(workspace);
+      await symlink(workspace, path.join(root, "alias"));
+      const file = path.join(workspace, "figure.html");
+      await writeFile(file, "<button>Output</button>");
+      // A process reports its physical cwd even when the user opened the alias.
+      const read = await readExplorerFile({
+        root: path.join(root, "alias"),
+        relativePath: await realpath(file),
+      });
+      expect([read.path, read.content]).toEqual(["figure.html", "<button>Output</button>"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("lists directory entries even when a dangling symlink exists", async () => {
     const root = await createTempDir("paseo-file-explorer-");
 

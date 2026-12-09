@@ -1,6 +1,6 @@
 # Native text selection
 
-Keep completed assistant prose in one native text view so selection crosses paragraphs, headings and lists. The shared [Markdown renderer](markdown-renderer.md) owns that view.
+Keep consecutive assistant prose in one native text view so selection crosses paragraphs, headings and lists. An [interactive HTML figure](markdown-renderer.md#interactive-figures-in-chat) has its own WebView and separates the text on either side.
 
 ## Diagrams in lists and quotes
 

@@ -404,6 +404,12 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
     // Get serverId (fallback to agent's serverId if not provided)
     const resolvedServerId = serverId ?? context.serverId ?? "";
     const transformTimelineItem = useInstalledTimelineTransform(resolvedServerId);
+    const codexThreadId = useSessionStore((state) => {
+      const agent = state.sessions[resolvedServerId]?.agents?.get(agentId);
+      return agent?.provider === "codex"
+        ? (agent.runtimeInfo?.sessionId ?? agent.persistence?.sessionId ?? undefined)
+        : undefined;
+    });
 
     const client = useSessionStore((state) => state.sessions[resolvedServerId]?.client ?? null);
     const sessionStreamHead = useSessionStore((state) =>
@@ -780,6 +786,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
             <ChatFindExpansion messageId={getStreamItemMessageId(item)}>
               {(renderFullContent) => (
                 <AssistantMessage
+                  codexThreadId={codexThreadId}
                   renderFullContent={renderFullContent}
                   occurrenceKey={createAssistantImageOccurrenceKey({ agentId, itemId: item.id })}
                   message={item.text}
@@ -798,6 +805,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       [
         agentId,
         client,
+        codexThreadId,
         context.workspaceId,
         handleInlinePathPress,
         resolvedServerId,

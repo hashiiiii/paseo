@@ -2,7 +2,7 @@ import { constants, promises as fs, type BigIntStats, type Stats } from "fs";
 import type { FileHandle } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
-import { expandUserPath, resolvePathFromBase } from "../path-utils.js";
+import { expandUserPath, isSameOrDescendantPath, resolvePathFromBase } from "../path-utils.js";
 import { runGitCommand } from "../../utils/run-git-command.js";
 
 export type ExplorerEntryKind = "file" | "directory";
@@ -824,9 +824,18 @@ async function resolveScopedPath({
   relativePath = ".",
 }: ScopedPathParams): Promise<ScopedPath> {
   const workspacePath = expandUserPath(root);
-  const requestedPath = resolvePathFromBase(workspacePath, relativePath);
-  assertWithinWorkspace(workspacePath, requestedPath);
   const canonicalRoot = await fs.realpath(workspacePath);
+  let requestedPath = resolvePathFromBase(workspacePath, relativePath);
+  // Agents can report their physical cwd while the client knows the workspace by its symlink.
+  // Rebase on the client's spelling so returned paths stay relative to the same workspace.
+  if (
+    canonicalRoot !== workspacePath &&
+    path.isAbsolute(relativePath) &&
+    isSameOrDescendantPath(canonicalRoot, requestedPath)
+  ) {
+    requestedPath = path.join(workspacePath, path.relative(canonicalRoot, requestedPath));
+  }
+  assertWithinWorkspace(workspacePath, requestedPath);
   try {
     const canonicalPath = await fs.realpath(requestedPath);
     assertWithinWorkspace(canonicalRoot, canonicalPath);

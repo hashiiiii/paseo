@@ -20,6 +20,80 @@ import { darkTheme, lightTheme } from "@/styles/theme";
 import { createMarkdownStyles } from "./styles";
 import { isRecognizedLink, prepareMarkdownSource, PENDING_MARKDOWN_IMAGE } from "./source";
 import { normalizeMarkdownHtml } from "./html";
+import { splitVisualizationReferences, visualizationReadTarget } from "./visualization/references";
+
+it("resolves a Codex filename in this thread's store and keeps other host reads in the workspace", () => {
+  const thread = "01941f29-7c00-7000-8000-000000000000";
+  const directory = ".codex/visualizations/2025/01/01/" + thread;
+  const expected = { root: "~/" + directory, path: "flow.html" };
+  expect(visualizationReadTarget("flow.html", "/work", thread)).toEqual(expected);
+  expect(splitVisualizationReferences('::codex-inline-vis{file="PTY の流れ.v2.html"}')).toEqual([
+    { kind: "visualization", start: 0, path: "PTY の流れ.v2.html" },
+  ]);
+  expect(
+    visualizationReadTarget("/home/user/" + directory + "/flow.html", "/work", thread),
+  ).toEqual(expected);
+  for (const path of [
+    "/work/flow.html",
+    "/home/user/" + directory.replace(thread, "another-thread") + "/flow.html",
+  ]) {
+    expect(visualizationReadTarget(path, "/work", thread)).toEqual({ root: "/work", path });
+  }
+});
+
+it("places an interactive visualization between paragraphs and leaves quoted code intact", () => {
+  const reference = '\uE200visualize\uE202{"path":"/project/input.html","title":"Input"}\uE201';
+  const example = `\`\`\`text\n${reference}\n\`\`\``;
+  const message = `Press a key.\n\n${reference}\n\n${example}\n\nRead the output.`;
+  expect(splitVisualizationReferences(message)).toEqual([
+    { kind: "markdown", start: 0, text: "Press a key.\n\n" },
+    {
+      kind: "visualization",
+      start: message.indexOf(reference),
+      path: "/project/input.html",
+      title: "Input",
+    },
+    {
+      kind: "markdown",
+      start: message.indexOf(reference) + reference.length,
+      text: `\n\n${example}\n\nRead the output.`,
+    },
+  ]);
+});
+
+it("waits for a complete reference while preserving examples and invalid references", () => {
+  const partial = '\uE200visualize\uE202{"path":"/project/figure';
+  expect(splitVisualizationReferences("Before\n" + partial, true)).toEqual([
+    { kind: "markdown", start: 0, text: "Before\n" },
+  ]);
+  expect(splitVisualizationReferences(partial)).toBeNull();
+  const reference = partial + '.html"}\uE201';
+  for (const example of [
+    `\`\`\`text\n${reference}\n\`\`\``,
+    `\`before\n${reference}\nafter\``,
+    `> ${reference}`,
+    `    ${reference}`,
+    `Examples include ${reference} in prose.`,
+    '\uE200visualize\uE202{"path":"https://example.org/figure.html"}\uE201',
+    '\uE200visualize\uE202{"path":"/project/../other/figure.html"}\uE201',
+  ])
+    expect(splitVisualizationReferences(example, true)).toBeNull();
+});
+
+it("renders Codex's Markdown directive and keeps link definitions across multiple figures", () => {
+  const first = '::codex-inline-vis{path="C:\\work\\one.html" mode="wide"}';
+  const second = '\uE200visualize\uE202{"path":"C:\\\\work\\\\two.html"}\uE201';
+  const source = `[guide]\n${first}\n${second}\n\nRead [guide].\n\n[guide]: /readme`;
+  const parts = splitVisualizationReferences(source);
+  expect(
+    parts?.map((part) => (part.kind === "markdown" ? part.text : [part.path, part.wide])),
+  ).toEqual([
+    "[guide]: </readme>\n\n[guide]\n",
+    ["C:\\work\\one.html", true],
+    ["C:\\work\\two.html", undefined],
+    "[guide]: </readme>\n\n\n\nRead [guide].\n\n[guide]: /readme",
+  ]);
+});
 
 it("recognizes complete known commands in inline code", () => {
   const names = new Set(["code-review", "review:fast"]);
